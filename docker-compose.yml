@@ -1,0 +1,67 @@
+services:
+    mysql:
+        image: mysql:8.0
+        container_name: students_mysql
+        restart: always
+        environment:
+            MYSQL_ROOT_PASSWORD: root
+            MYSQL_DATABASE: students_db
+            MYSQL_USER: student_user
+            MYSQL_PASSWORD: student_pass
+        ports:
+            - "3306:3306"
+        volumes:
+            # Монтируем SQL скрипт для автоматической инициализации
+            - ./database_setup.sql:/docker-entrypoint-initdb.d/01-init.sql
+            # Постоянное хранилище данных
+            - mysql_data:/var/lib/mysql
+        networks:
+            - student_network
+        healthcheck:
+            test:
+                [
+                    "CMD",
+                    "mysqladmin",
+                    "ping",
+                    "-h",
+                    "localhost",
+                    "-uroot",
+                    "-proot",
+                ]
+            interval: 10s
+            timeout: 5s
+            retries: 5
+            start_period: 30s
+        command:
+            - --character-set-server=utf8mb4
+            - --collation-server=utf8mb4_unicode_ci
+            - --default-authentication-plugin=mysql_native_password
+            - --init-connect=SET NAMES utf8mb4
+            - --skip-character-set-client-handshake
+
+    # Опциональный phpMyAdmin для управления БД через веб-интерфейс
+    phpmyadmin:
+        image: phpmyadmin/phpmyadmin:latest
+        container_name: students_phpmyadmin
+        restart: always
+        environment:
+            PMA_HOST: mysql
+            PMA_PORT: 3306
+            PMA_USER: root
+            PMA_PASSWORD: root
+            MYSQL_ROOT_PASSWORD: root
+        ports:
+            - "8080:80"
+        depends_on:
+            mysql:
+                condition: service_healthy
+        networks:
+            - student_network
+
+volumes:
+    mysql_data:
+        driver: local
+
+networks:
+    student_network:
+        driver: bridge
